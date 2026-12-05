@@ -119,7 +119,7 @@ Windows 上 `CreateProcess` 不查 `PATHEXT`，也不认 shebang。拉起前先�
 | workspace/symbol | 全部上游，再接索引里没见过的项。等上游的上限是 `symbol_timeout`（默认 300ms） |
 | 其它请求 | 第一个上游 |
 
-定义类 / references 按 URI + 范围去重。hover 只能回一个对象，多路内容用 markdown 拼在一起。`workspace/symbol` 按名字 + URI + 行去重。补全的 `isIncomplete` 取或。
+定义类 / references 按 URI + 范围去重。hover 只能回一个对象，多路内容用 markdown 拼在一起，完全相同的块只留一份。`workspace/symbol` 按名字 + URI + 行去重。补全的 `isIncomplete` 取或。
 
 除补全外，多上游请求的聚合上限是 3 秒，超时带着已经拿到的结果返回。
 

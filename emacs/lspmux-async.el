@@ -843,25 +843,25 @@
           (when (and (markerp marker)
                      (fboundp 'iys-notify-update-doc)
                      (lspmux-client-current-connection))
-            (let ((buffer (current-buffer))
-                  (pos (lspmux-client--signature-position
-                        (marker-position marker))))
-              (when pos
-                (lspmux-client-async-request
-                 (lspmux-client-current-connection)
-                 :textDocument/signatureHelp
-                 (list :textDocument (list :uri (lspmux-client-current-uri))
-                       :position (lspmux-client-pos-to-lsp-position pos))
-                 :success-fn
-                 (lambda (result)
-                   (when (buffer-live-p buffer)
-                     (with-current-buffer buffer
-                       (when-let* ((sig (lspmux-client--format-signature result t)))
-                         (iys-notify-update-doc
-                          tick (concat sig "\n\n" text))))))
-                 :error-fn #'ignore
-                 :timeout-fn #'ignore
-                 :timeout lspmux-client-request-timeout)))))
+            (let* ((buffer (current-buffer))
+                   (marker-pos (marker-position marker))
+                   (pos (or (lspmux-client--signature-position marker-pos)
+                            marker-pos)))
+              (lspmux-client-async-request
+               (lspmux-client-current-connection)
+               :textDocument/signatureHelp
+               (list :textDocument (list :uri (lspmux-client-current-uri))
+                     :position (lspmux-client-pos-to-lsp-position pos))
+               :success-fn
+               (lambda (result)
+                 (when (buffer-live-p buffer)
+                   (with-current-buffer buffer
+                     (when-let* ((sig (lspmux-client--format-signature result t)))
+                       (iys-notify-update-doc
+                        tick (concat sig "\n\n" text))))))
+               :error-fn #'ignore
+               :timeout-fn #'ignore
+               :timeout lspmux-client-request-timeout))))
       (message "没有文档"))))
 
 (defun lspmux-async--goto (loc)

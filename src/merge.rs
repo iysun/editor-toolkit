@@ -243,7 +243,7 @@ fn location_key(v: &Value) -> String {
 }
 
 fn merge_hovers(items: &[&PayloadItem]) -> Value {
-    let mut parts = Vec::new();
+    let mut parts: Vec<String> = Vec::new();
     let mut range = None;
     for item in items {
         if range.is_none() {
@@ -251,8 +251,9 @@ fn merge_hovers(items: &[&PayloadItem]) -> Value {
         }
         if let Some(c) = item.payload.get("contents") {
             let text = markup_to_string(c);
-            if !text.is_empty() {
-                parts.push(text);
+            let text = text.trim();
+            if !text.is_empty() && !parts.iter().any(|p| p.as_str() == text) {
+                parts.push(text.to_string());
             }
         }
     }
@@ -664,6 +665,27 @@ mod tests {
         let value = merged.payload["contents"]["value"].as_str().unwrap();
         assert!(value.contains("elem"));
         assert!(value.contains("rule"));
+    }
+
+    #[test]
+    fn hover_dedupes_identical_markdown() {
+        let merged = merge_responses(
+            "textDocument/hover",
+            &[
+                item(
+                    "html",
+                    json!({"contents": {"kind": "markdown", "value": "```typescript\nany\n```\n"}}),
+                ),
+                item(
+                    "ts",
+                    json!({"contents": {"kind": "markdown", "value": "```typescript\nany\n```\n"}}),
+                ),
+            ],
+        );
+        assert_eq!(
+            merged.payload["contents"]["value"].as_str().unwrap(),
+            "```typescript\nany\n```"
+        );
     }
 
     #[test]
