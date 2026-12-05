@@ -821,13 +821,20 @@
       (dolist (diag (flymake-diagnostics))
         (when (and (>= pos (flymake-diagnostic-beg diag))
                    (<= pos (flymake-diagnostic-end diag)))
-          (let ((type (pcase (flymake-diagnostic-type diag)
-                        (:error "Error")
-                        (:warning "Warning")
-                        (_ "Note"))))
-            (push (format "%s: %s"
-                          type
-                          (substring-no-properties (flymake-diagnostic-text diag)))
+          (let* ((kind (flymake-diagnostic-type diag))
+                 (label (pcase kind
+                          (:error "Error")
+                          (:warning "Warning")
+                          (_ "Note")))
+                 (face (pcase kind
+                         (:error 'error)
+                         (:warning 'warning)
+                         (_ 'shadow))))
+            (push (propertize
+                   (format "%s: %s"
+                           label
+                           (substring-no-properties (flymake-diagnostic-text diag)))
+                   'face face)
                   lines))))
       (when lines (string-join (nreverse lines) "\n")))))
 
@@ -885,6 +892,8 @@
                (when (buffer-live-p buffer)
                  (with-current-buffer buffer
                    (when-let* ((sig (lspmux-client--format-signature result t)))
+                     (add-face-text-property
+                      0 (length sig) 'font-lock-function-name-face nil sig)
                      (iys-notify-update-doc
                       tick (string-join
                             (delq nil (list diagnostics sig hover)) "\n\n"))))))
