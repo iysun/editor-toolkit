@@ -25,6 +25,11 @@
 (declare-function lspmux-client-async-request "lspmux-client")
 (declare-function lspmux-client--format-signature "lspmux-client")
 (declare-function lspmux-client--signature-position "lspmux-client")
+(declare-function flymake-diagnostics "flymake")
+(declare-function flymake-diagnostic-beg "flymake")
+(declare-function flymake-diagnostic-end "flymake")
+(declare-function flymake-diagnostic-text "flymake")
+(declare-function flymake-diagnostic-type "flymake")
 (declare-function xref-find-definitions "xref")
 (declare-function xref-find-references "xref")
 (declare-function xref-make "xref")
@@ -809,6 +814,23 @@
       (setf (nth lspmux-async--index lspmux-async--shown) item)
       (lspmux-async--update-doc))))
 
+(defun lspmux-async--diagnostics-at (pos)
+  "POS 落在哪些 flymake 诊断范围内，拼成文本。"
+  (when (fboundp 'flymake-diagnostics)
+    (let (lines)
+      (dolist (diag (flymake-diagnostics))
+        (when (and (>= pos (flymake-diagnostic-beg diag))
+                   (<= pos (flymake-diagnostic-end diag)))
+          (let ((type (pcase (flymake-diagnostic-type diag)
+                        (:error "Error")
+                        (:warning "Warning")
+                        (_ "Note"))))
+            (push (format "%s: %s"
+                          type
+                          (substring-no-properties (flymake-diagnostic-text diag)))
+                  lines))))
+      (when lines (string-join (nreverse lines) "\n")))))
+
 (defun lspmux-async-hover ()
   "看光标处的 LSP 文档。等 `lspmux/hoverResult' 再弹，签名随后补到同一条通知里。"
   (interactive)
@@ -819,7 +841,9 @@
     (setq lspmux-async--hover-tick tick)
     (remhash (list server (current-buffer) (1- tick))
              lspmux-async--hover-points)
-    (puthash (list server (current-buffer) tick) (copy-marker (point))
+    (puthash (list server (current-buffer) tick)
+             (cons (copy-marker (point))
+                   (lspmux-async--diagnostics-at (point)))
              lspmux-async--hover-points)
     (lspmux-async--remember 'hover tick)
     (lspmux-async--notify :lspmux/hover
@@ -835,34 +859,38 @@
 
 (defun lspmux-async--apply-hover (server tick contents)
   (let* ((key (list server (current-buffer) tick))
-         (marker (gethash key lspmux-async--hover-points)))
+         (info (gethash key lspmux-async--hover-points))
+         (marker (car-safe info))
+         (diagnostics (cdr-safe info)))
     (remhash key lspmux-async--hover-points)
-    (if-let* ((text (lspmux-async--markup contents)))
-        (progn
-          (lspmux-async--show-hover text tick)
-          (when (and (markerp marker)
-                     (fboundp 'iys-notify-update-doc)
-                     (lspmux-client-current-connection))
-            (let* ((buffer (current-buffer))
-                   (marker-pos (marker-position marker))
-                   (pos (or (lspmux-client--signature-position marker-pos)
-                            marker-pos)))
-              (lspmux-client-async-request
-               (lspmux-client-current-connection)
-               :textDocument/signatureHelp
-               (list :textDocument (list :uri (lspmux-client-current-uri))
-                     :position (lspmux-client-pos-to-lsp-position pos))
-               :success-fn
-               (lambda (result)
-                 (when (buffer-live-p buffer)
-                   (with-current-buffer buffer
-                     (when-let* ((sig (lspmux-client--format-signature result t)))
-                       (iys-notify-update-doc
-                        tick (concat sig "\n\n" text))))))
-               :error-fn #'ignore
-               :timeout-fn #'ignore
-               :timeout lspmux-client-request-timeout))))
-      (message "没有文档"))))
+    (let* ((hover (lspmux-async--markup contents))
+           (text (string-join (delq nil (list diagnostics hover)) "\n\n")))
+      (if (string-empty-p text)
+          (message "没有文档")
+        (lspmux-async--show-hover text tick)
+        (when (and (markerp marker)
+                   (fboundp 'iys-notify-update-doc)
+                   (lspmux-client-current-connection))
+          (let* ((buffer (current-buffer))
+                 (marker-pos (marker-position marker))
+                 (pos (or (lspmux-client--signature-position marker-pos)
+                          marker-pos)))
+            (lspmux-client-async-request
+             (lspmux-client-current-connection)
+             :textDocument/signatureHelp
+             (list :textDocument (list :uri (lspmux-client-current-uri))
+                   :position (lspmux-client-pos-to-lsp-position pos))
+             :success-fn
+             (lambda (result)
+               (when (buffer-live-p buffer)
+                 (with-current-buffer buffer
+                   (when-let* ((sig (lspmux-client--format-signature result t)))
+                     (iys-notify-update-doc
+                      tick (string-join
+                            (delq nil (list diagnostics sig hover)) "\n\n"))))))
+             :error-fn #'ignore
+             :timeout-fn #'ignore
+             :timeout lspmux-client-request-timeout)))))))
 
 (defun lspmux-async--goto (loc)
   (let* ((uri (or (plist-get loc :uri) (plist-get loc :targetUri)))
