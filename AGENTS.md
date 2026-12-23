@@ -58,6 +58,8 @@ src/serve.rs             # 对编辑器的会话
 src/bin/fake_upstream.rs
 emacs/lspmux-client.el   # 连接、文档同步、诊断、命令
 emacs/lspmux-async.el    # Emacs 菜单。只发 lspmux/* 通知
+emacs/iys-gix-diff.el    # gix-diff Emacs 胶水：加载模块、异步轮询、自动启用
+emacs/iys-hover-ui.el    # iys-hover-ui Emacs 胶水：悬浮 hover/补全、主题取色、焦点/嵌入
 tests/
 docs/
 ```
@@ -70,7 +72,7 @@ docs/
 - 配了非空 `format` 就盖过上游 formatting。overlay 只写 `format` 时不要把 `servers` 清掉。
 - 不要给工具链 sysroot / 依赖缓存建索引。自动索引默认关。
 - 不要在仓库里写 `tags`，查询不要调用 `readtags`。
-- Emacs 连接和文档同步只在 `emacs/lspmux-client.el`，补全菜单只在 `emacs/lspmux-async.el`。不依赖 eglot。
+- Emacs 连接和文档同步只在 `emacs/lspmux-client.el`，补全菜单只在 `emacs/lspmux-async.el`。不依赖 eglot。 Emacs 胶水统一维护在 `emacs/`（含 iys-gix-diff、iys-hover-ui），不写回 `.emacs.d/user-lisp`。
 - 合并规则改之前先改 design.md 的表，再改 `merge.rs` / `route.rs`，并补测试。
 - 帧和转发用 `cargo test` 与 `fake_upstream`。不要把开一个 Emacs 当默认验证。
 
@@ -78,7 +80,7 @@ docs/
 
 本仓库是 `editor-toolkit`，由 `lspmux` 扩展成三个 Emacs Rust 增强共用的 Cargo workspace：
 
-- 根包 `lspmux`：`src/`、`emacs/`、`lspmux.default.toml`
+- 根包 `lspmux`：`src/`、`emacs/`、`lspmux.default.toml`；`emacs/` 同时维护 gix-diff 与 iys-hover-ui 的 Emacs 胶水 Lisp
 - `gix-diff/`：Emacs `gix-diff` 动态模块（产物 `gix-diff/gix-diff.dll` 或 `.so`，不入库）
 - `iys-hover-ui/`：Rust 悬浮 hover/补全面板（产物 `target/release/iys-hover-ui[.exe]`，不入库）
 

@@ -1,6 +1,6 @@
 # editor-toolkit
 
-本仓库是 Emacs 配套的 Rust 增强 monorepo：根包为 `lspmux`，另含 `gix-diff/`（Emacs 动态模块）与 `iys-hover-ui/`（悬浮 hover/补全面板）。三者共用根 Cargo workspace、`Cargo.lock` 与 `target/`。
+本仓库是 Emacs 配套的 Rust 增强 monorepo：根包为 lspmux，另含 gix-diff/（Emacs 动态模块）与 iys-hover-ui/（悬浮 hover/补全面板），以及与这些 Rust 组件直接对接的 Emacs 胶水 Lisp（emacs/）。三者共用根 Cargo workspace、Cargo.lock 与 target/。
 
 - `lspmux`：`cargo install --path . --bin lspmux`
 - `iys-hover-ui`：`cargo build --release -p iys-hover-ui`（产物在 `target/release/iys-hover-ui[.exe]`）
@@ -20,7 +20,7 @@ cargo install --path . --bin lspmux
 # Emacs 配置把本仓钉在 vendor/editor-toolkit submodule；那边 cargo install --path vendor/editor-toolkit
 ```
 
-Emacs 客户端在 [emacs/lspmux-client.el](emacs/lspmux-client.el)：自己管连接、文档同步、诊断和命令，不依赖 eglot。补全菜单在 [emacs/lspmux-async.el](emacs/lspmux-async.el)。
+Emacs 客户端在 [emacs/lspmux-client.el](emacs/lspmux-client.el)：自己管连接、文档同步、诊断和命令，不依赖 eglot。补全菜单在 [emacs/lspmux-async.el](emacs/lspmux-async.el)。与 gix-diff、iys-hover-ui 对接的 Emacs 胶水也在同一目录：[emacs/iys-gix-diff.el](emacs/iys-gix-diff.el)（动态模块加载、异步轮询、自动启用 gix-diff-mode）和 [emacs/iys-hover-ui.el](emacs/iys-hover-ui.el)（悬浮 hover/补全菜单、主题取色、焦点与嵌入适配）。
 
 配置按这个顺序叠，后面的字段盖过前面的：
 
@@ -41,7 +41,7 @@ Emacs 客户端在 [emacs/lspmux-client.el](emacs/lspmux-client.el)：自己管�
 
 plist 由 Emacs 编成 JSON：关键字去掉冒号变成字段名，向量变成数组，`t` 变成 `true`。空的服务器列表写 `[]`，不要写 `nil`。改完要 `M-x lspmux-client-reconnect`（或重启 Emacs）；这项只在 `initialize` 时读一次。
 
-补全用 `C-M-i`，菜单默认不选中候选：`C-n` / `C-p` 选，`RET` 接受，未选中时 `RET` 换行，`TAB` 接受第一条。`gd` / `M-.` 定义，`gD` 类型定义，`gR` / `M-?` 引用，`C-c l a` code action，`C-c l R` rename，`C-c l f` / `F` 格式化，`C-c l n` / `p` / `l` 诊断跳转和列表。`C-c l h`、`I` 分别开关 document highlight、inlay hints。`gh` 的 hover 文档会接着补上函数签名，一起显示在通知面板里；光标处有 flymake 诊断时，错误信息排在最前面。最后一个 buffer 关闭后，项目连接空闲 60 秒自动关闭，`lspmux-client-autoshutdown-delay` 可调。
+补全用 `C-M-i`，菜单对齐 Corfu 默认行为：默认预选第一个候选，`C-n` / `C-p` / `M-n` / `M-p` 移动且不循环，`C-v` / `M-v` 按 10 行翻页，`TAB` / `RET` 接受，`C-g` 关闭。`gd` / `M-.` 定义，`gD` 类型定义，`gR` / `M-?` 引用，`C-c l a` code action，`C-c l R` rename，`C-c l f` / `F` 格式化，`C-c l n` / `p` / `l` 诊断跳转和列表。`C-c l h`、`I` 分别开关 document highlight、inlay hints。`gh` 的 hover 文档会接着补上函数签名，一起显示在通知面板里；光标处有 flymake 诊断时，错误信息排在最前面。最后一个 buffer 关闭后，项目连接空闲 60 秒自动关闭，`lspmux-client-autoshutdown-delay` 可调。
 
 JavaScript、TypeScript、C/C++、Python、Go、Rust、CSS、HTML 都在内置表里，不写进 `iys/lspmux-config` 也会拉对应的服务器。只有要改 argv 或换掉某一路时才覆盖。`jdtls` 不在内置表里，也不要写进 Emacs。Emacs 配置会在多台机器之间同步；声明 `servers = ["jdtls"]` 会让这门语言被当成有服务器，没装 `jdtls` 的机器既不拉上游也不查 ctags。语言绑定和 argv 一起放用户配置，见下面的 Java 一节。
 

@@ -6,3 +6,4 @@
 /dist/
 /gix-diff/gix-diff.dll
 /gix-diff/gix-diff.so
+*.elc
