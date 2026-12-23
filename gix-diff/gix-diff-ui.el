@@ -9,6 +9,7 @@
 ;;; Code:
 
 (require 'diff-mode)
+(require 'seq)
 (require 'gix-diff)
 
 (defvar text-scale-mode-step)
@@ -192,6 +193,7 @@ nil means the index; a string like \"HEAD\" compares against that revision."
 (defvar-local gix-diff--request-id nil)
 (defvar-local gix-diff--diff-id nil)
 (defvar-local gix-diff--visible-key nil)
+(defvar-local gix-diff--after-refresh nil)
 
 (defun gix-diff--release-id (id)
   (when id
@@ -265,12 +267,14 @@ nil means the index; a string like \"HEAD\" compares against that revision."
 (add-hook 'window-scroll-functions #'gix-diff--window-scroll)
 (add-hook 'window-size-change-functions #'gix-diff--window-size-change)
 
-(defun gix-diff--refresh ()
+(defun gix-diff--refresh (&optional callback)
   "Recompute the diff for the current buffer and redraw overlays."
   (interactive)
   (gix-diff--remove-overlays)
   (gix-diff--release-diff)
   (setq gix-diff--last-error nil)
+  (when callback
+    (push callback gix-diff--after-refresh))
   (iys/gix-diff--cancel gix-diff--request-id)
   (setq gix-diff--request-id nil)
   (when buffer-file-name
@@ -294,12 +298,18 @@ nil means the index; a string like \"HEAD\" compares against that revision."
                            (gix-diff--release-diff)
                            (setq gix-diff--diff-id id)
                            (gix-diff--update-visible))
-                       (gix-diff--release-id id))))))
+                       (gix-diff--release-id id)))
+                   (let ((callbacks (nreverse gix-diff--after-refresh)))
+                     (setq gix-diff--after-refresh nil)
+                     (dolist (cb callbacks) (funcall cb))))))
              (lambda (msg)
                (when (buffer-live-p buf)
                  (with-current-buffer buf
                    (setq gix-diff--request-id nil
-                         gix-diff--last-error msg)))))))))
+                         gix-diff--last-error msg)
+                   (let ((callbacks (nreverse gix-diff--after-refresh)))
+                     (setq gix-diff--after-refresh nil)
+                     (dolist (cb callbacks) (funcall cb)))))))))))
 
 (defvar-local gix-diff--timer nil)
 (put 'gix-diff--timer 'permanent-local t)
@@ -325,8 +335,71 @@ nil means the index; a string like \"HEAD\" compares against that revision."
     (cancel-timer gix-diff--timer))
   (setq gix-diff--timer nil)
   (iys/gix-diff--cancel gix-diff--request-id)
-  (setq gix-diff--request-id nil)
+  (setq gix-diff--request-id nil
+        gix-diff--after-refresh nil)
   (gix-diff--release-diff))
+
+(defun gix-diff--hunks ()
+  "Return changed hunk line ranges as a list of (START . END)."
+  (when gix-diff--diff-id
+    (let* ((max-line (line-number-at-pos (point-max)))
+           (codes (gix-diff-hunks-range gix-diff--diff-id 1 max-line))
+           (len (length codes))
+           (i 0)
+           (hunks nil))
+      (while (< i len)
+        (if (eq (aref codes i) ?\s)
+            (setq i (1+ i))
+          (let ((start (1+ i)))
+            (while (and (< i len) (not (eq (aref codes i) ?\s)))
+              (setq i (1+ i)))
+            (push (cons start i) hunks))))
+      (nreverse hunks))))
+
+(defun gix-diff--goto-line (line)
+  (goto-char (point-min))
+  (forward-line (1- line)))
+
+(defun gix-diff--with-diff (fn)
+  (if gix-diff--diff-id
+      (funcall fn)
+    (gix-diff--refresh
+     (lambda ()
+       (when (and gix-diff-mode gix-diff--diff-id)
+         (funcall fn))))))
+
+;;;###autoload
+(defun gix-diff-next-hunk ()
+  "Go to the next changed hunk."
+  (interactive)
+  (unless gix-diff-mode
+    (user-error "gix-diff-mode is not enabled"))
+  (gix-diff--with-diff
+   (lambda ()
+     (let* ((cur (line-number-at-pos))
+            (next (seq-find (lambda (h) (> (car h) cur))
+                            (gix-diff--hunks))))
+       (if next
+           (gix-diff--goto-line (car next))
+         (message "No next hunk"))))))
+
+;;;###autoload
+(defun gix-diff-previous-hunk ()
+  "Go to the previous changed hunk."
+  (interactive)
+  (unless gix-diff-mode
+    (user-error "gix-diff-mode is not enabled"))
+  (gix-diff--with-diff
+   (lambda ()
+     (let* ((cur (line-number-at-pos))
+            (prev (car (last (seq-filter
+                              (lambda (h) (< (car h) cur))
+                              (gix-diff--hunks))))))
+       (if prev
+           (gix-diff--goto-line (car prev))
+         (message "No previous hunk"))))))
+
+(defalias 'gix-diff-prev-hunk #'gix-diff-previous-hunk)
 
 ;;;###autoload
 (define-minor-mode gix-diff-mode
