@@ -51,7 +51,7 @@ cp target/release/libgix_diff.so gix-diff.so
 
 - `REV=nil` 对比 index（`gix-diff-revision` 可设为 `"HEAD"` 等修订）；blob 与 buffer 文本都先把 CRLF 归一为 LF 再 diff，不受 `core.autocrlf` 影响。
 - 只读 index/对象库，不起 git 进程；10000 行约 2.4ms/次（含 Elisp 传参与 JSON 解析），git CLI 对照约 62ms/次。
-- 只导出异步接口：`gix-diff-{hunks,blame,status}-async` 把任务放到独立 OS 线程（`std::thread`），立即返回请求 id，由 `gix-diff-poll` 返回 `"0"`（进行中）/`"1"+结果`/`"2"+错误`，`gix-diff-cancel` 丢弃结果。Elisp 侧 `init-gix-diff.el` 的 `iys/gix-diff--call-async` 用定时器轮询并回调。
+- 只导出异步接口：`gix-diff-{hunks,blame,status}-async` 把任务放到独立 OS 线程（`std::thread`），立即返回请求 id，由 `gix-diff-poll` 返回 `"0"`（进行中）/`"1"+结果`/`"2"+错误`，`gix-diff-cancel` 丢弃结果。Elisp 侧 `emacs/iys-gix-diff.el` 的 `iys/gix-diff--call-async` 用定时器轮询并回调。
 - `gix-diff-mode` 的刷新在 worker 线程计算，主线程只渲染 overlay；`after-change-functions` + 0.25s idle timer 去抖，新请求会取消旧请求。只保留 gutter（hunks）、blame、status 三个能力，log/graph/hunk 预览已移除。
 - hunks 结果留在 Rust 侧缓存，`gix-diff-hunks-async` 只返回 hunk-set id；`gix-diff-hunks-range` 按当前窗口可见行范围返回每行 `i`/`d`/`c`/空格，Elisp 只给可见行建 overlay，并在滚动/窗口大小变化时重查；旧 hunk-set 由 `gix-diff-release-diff` 释放。
 - `gix-diff-marker-width` 控制 GUI fringe 标记宽度（默认 3px，纯前景竖条；TTY margin 仍用字符）。
@@ -62,5 +62,5 @@ cp target/release/libgix_diff.so gix-diff.so
 
 ## 接入
 
-`user-lisp/init-gix-diff.el` 在本目录存在当前平台的模块（`gix-diff.dll` / `gix-diff.so`）时把目录加入 `load-path` 并注册 `gix-diff-mode`，`find-file-hook`
+`emacs/iys-gix-diff.el` 在本目录存在当前平台的模块（`gix-diff.dll` / `gix-diff.so`）时把目录加入 `load-path` 并注册 `gix-diff-mode`，`find-file-hook`
 只对位于 git 仓库（`locate-dominating-file … ".git"`）内的本地文件启用；手动开关：`M-x gix-diff-mode` / `(gix-diff-mode -1)`。
