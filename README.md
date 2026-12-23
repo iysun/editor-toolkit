@@ -2,9 +2,24 @@
 
 本仓库是 Emacs 配套的 Rust 增强 monorepo：根包为 lspmux，另含 gix-diff/（Emacs 动态模块）与 iys-hover-ui/（悬浮 hover/补全面板），以及与这些 Rust 组件直接对接的 Emacs 胶水 Lisp（emacs/）。三者共用根 Cargo workspace、Cargo.lock 与 target/。
 
-- `lspmux`：`cargo install --path . --bin lspmux`
-- `iys-hover-ui`：`cargo build --release -p iys-hover-ui`（产物在 `target/release/iys-hover-ui[.exe]`）
-- `gix-diff`：见 `gix-diff/README.md`（产物复制到 `gix-diff/gix-diff.{dll,so}`）
+## 编译（Makefile / 构建脚本）
+
+推荐在仓库根直接构建：
+
+```sh
+make                 # 全部：编译 lspmux、iys-hover-ui、gix-diff，并把 lspmux 安装到 PATH
+make lspmux          # 只编译 lspmux 到 target/release
+make install-lspmux  # cargo install --path . --bin lspmux --force --locked
+make hover-ui        # 编译 target/release/iys-hover-ui[.exe]
+make gix-diff        # 编译并复制动态模块到 gix-diff/gix-diff.{dll,so}
+make test            # cargo test -p lspmux
+make check           # cargo check -p lspmux -p iys-hover-ui
+make clean           # cargo clean 并删除复制的 gix-diff 动态模块
+```
+
+没有 `make` 时可直接运行 `python scripts/build.py all`（Linux 用 `python3`）。
+Windows 下 `gix-diff` 使用 `x86_64-pc-windows-gnu`，脚本会自动查找 Scoop/MSYS2 的 `ucrt64\bin\x86_64-w64-mingw32-gcc.exe`，也可用 `MINGW_BIN` 指定含 `x86_64-w64-mingw32-gcc.exe` 的目录；其余平台用本机 release 产物。
+Emacs 需要的产物：`lspmux` 可执行文件在 PATH（或 `target/release/lspmux[.exe]`）、`target/release/iys-hover-ui[.exe]`、`gix-diff/gix-diff.{dll,so}`，均不入库。
 
 ---
 
@@ -17,7 +32,7 @@
 ```bash
 cargo install --path . --bin lspmux
 # Emacs 客户端直接拉起 lspmux（见 ~/.emacs.d 的 init-lsp.el）
-# Emacs 配置把本仓钉在 vendor/editor-toolkit submodule；那边 cargo install --path vendor/editor-toolkit
+# Emacs 配置把本仓钉在 vendor/editor-toolkit submodule；那边 make -C vendor/editor-toolkit
 ```
 
 Emacs 客户端在 [emacs/lspmux-client.el](emacs/lspmux-client.el)：自己管连接、文档同步、诊断和命令，不依赖 eglot。补全菜单在 [emacs/lspmux-async.el](emacs/lspmux-async.el)。与 gix-diff、iys-hover-ui 对接的 Emacs 胶水也在同一目录：[emacs/iys-gix-diff.el](emacs/iys-gix-diff.el)（动态模块加载、异步轮询、自动启用 gix-diff-mode）和 [emacs/iys-hover-ui.el](emacs/iys-hover-ui.el)（悬浮 hover/补全菜单、主题取色、焦点与嵌入适配）。

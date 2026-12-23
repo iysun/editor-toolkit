@@ -30,13 +30,21 @@ cargo test
 cargo build
 cargo run -- serve --config /path/to/lspmux.toml   # 无子命令也是 serve
 cargo install --path . --bin lspmux
+
+# monorepo 统一入口（脚本 scripts/build.py）
+make                 # 全部：编译 lspmux、iys-hover-ui、gix-diff 并安装 lspmux
+make hover-ui
+make gix-diff
+make check
+make test
+make clean
 ```
 
 stdout 只有 LSP 帧。日志：默认 `lspmux=info`，`-v` 或 `LSPMUX_LOG=debug` 走 stderr。
 
 假上游只给测试用：`cargo run --bin fake_upstream -- --name html`。
 
-Emacs 配置把本仓钉成 `vendor/editor-toolkit` submodule。日常开发在本目录；推送 `main` 后到 emacs.d 里更新 submodule 再装一遍。
+Emacs 配置把本仓钉成 `vendor/editor-toolkit` submodule。日常开发在本目录；推送 `main` 后到 emacs.d 里更新 submodule，再 `make -C vendor/editor-toolkit` 重建产物。
 
 ## 目录
 
@@ -87,9 +95,13 @@ docs/
 共用根 `Cargo.lock` 与 `target/`。常用命令：
 
 ```sh
-cargo install --path . --bin lspmux
-cargo build --release -p iys-hover-ui
-cargo test -p lspmux
+make                 # 编译全部、复制 gix-diff 动态模块、安装 lspmux
+# 或分开：
+make lspmux
+make hover-ui
+make gix-diff
+make test
+make check
 ```
 
-`gix-diff` 的 Windows GNU 工具链/产物复制方式见 `gix-diff/README.md`。
+构建统一由根 `Makefile` → `scripts/build.py` 驱动；Windows 的 gix-diff 自动寻找 Scoop/MSYS2 UCRT64 工具链（可设 `MINGW_BIN`），Linux 使用本机 release 产物。

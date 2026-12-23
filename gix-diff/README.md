@@ -19,33 +19,37 @@ fringe 位图（GUI）/ margin 字符（`-nw`）画 gutter 标记。
 | `gix-diff.so` | Linux 本地编译产物（不入库）；**文件名必须与 feature `gix-diff` 同名** |
 | `target/` | cargo 构建目录（已 gitignore） |
 
-## 编译（Windows / MSYS2 UCRT64）
+## 编译
 
-需要 Rust 的 `x86_64-pc-windows-gnu` target 和 MSYS2 的 `ucrt64\bin`（提供 `x86_64-w64-mingw32-gcc.exe`）：
+推荐在仓库根统一构建（Makefile 会自动按平台选择）：
+
+```sh
+make gix-diff
+# 或：python scripts/build.py gix-diff   （Linux 无 make 时用 python3 scripts/build.py gix-diff）
+```
+
+脚本会把产物复制成本目录的 `gix-diff.dll` / `gix-diff.so`（macOS 为 `.dylib`），均 gitignore。Windows 使用 `x86_64-pc-windows-gnu`，自动查找 Scoop/MSYS2 UCRT64 的 `x86_64-w64-mingw32-gcc.exe`，也可设 `MINGW_BIN` 指向其目录。
+
+手动 Windows（需要 Rust 的 `x86_64-pc-windows-gnu` target 和 MSYS2 UCRT64）：
 
 ```powershell
 $msys = "$(scoop prefix msys2)\current\ucrt64\bin"   # 本机 2026-12 的 current 缺 gcc，可用同目录下 2026-09-27\ucrt64\bin
 $env:PATH = "$msys;$env:PATH"
 $env:CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER = 'x86_64-w64-mingw32-gcc.exe'
-cargo build --release --target x86_64-pc-windows-gnu
-Copy-Item target\x86_64-pc-windows-gnu\release\gix_diff.dll gix-diff.dll -Force
+cargo build --release --target x86_64-pc-windows-gnu -p gix_diff
+Copy-Item target\x86_64-pc-windows-gnu\release\gix_diff.dll gix-diff\gix-diff.dll -Force
+```
+
+手动 Linux（仓库根）：
+
+```sh
+cargo build --release -p gix_diff
+cp target/release/libgix_diff.so gix-diff/gix-diff.so
 ```
 
 crates.io 直连不稳时先设 `HTTP_PROXY`/`HTTPS_PROXY=http://127.0.0.1:7897`。
 
 可选用 `strip.exe` 去符号表减小体积，但之后必须重新用 Emacs `(require 'gix-diff)` 验证能加载。
-
-## 编译（Linux）
-
-在仓库的 `gix-diff` 目录执行：
-
-```sh
-cargo build --release
-cp target/release/libgix_diff.so gix-diff.so
-```
-
-`gix-diff.so` 已 gitignore，每台 Linux 机器各编一份；升级 Emacs 后需重编并重新用
-`(require 'gix-diff)` 验证能加载。crates.io 直连不稳时设 `HTTP_PROXY`/`HTTPS_PROXY`。
 
 ## 行为与限制
 
