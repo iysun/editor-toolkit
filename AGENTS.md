@@ -36,7 +36,7 @@ stdout 只有 LSP 帧。日志：默认 `lspmux=info`，`-v` 或 `LSPMUX_LOG=deb
 
 假上游只给测试用：`cargo run --bin fake_upstream -- --name html`。
 
-Emacs 配置把本仓钉成 `vendor/lspmux` submodule。日常开发在本目录；推送 `main` 后到 emacs.d 里更新 submodule 再装一遍。
+Emacs 配置把本仓钉成 `vendor/emacs-rust-enhancements` submodule。日常开发在本目录；推送 `main` 后到 emacs.d 里更新 submodule 再装一遍。
 
 ## 目录
 
@@ -73,3 +73,21 @@ docs/
 - Emacs 连接和文档同步只在 `emacs/lspmux-client.el`，补全菜单只在 `emacs/lspmux-async.el`。不依赖 eglot。
 - 合并规则改之前先改 design.md 的表，再改 `merge.rs` / `route.rs`，并补测试。
 - 帧和转发用 `cargo test` 与 `fake_upstream`。不要把开一个 Emacs 当默认验证。
+
+## Monorepo 布局（emacs-rust-enhancements）
+
+本仓库是 `emacs-rust-enhancements`，由 `lspmux` 扩展成三个 Emacs Rust 增强共用的 Cargo workspace：
+
+- 根包 `lspmux`：`src/`、`emacs/`、`lspmux.default.toml`
+- `gix-diff/`：Emacs `gix-diff` 动态模块（产物 `gix-diff/gix-diff.dll` 或 `.so`，不入库）
+- `iys-hover-ui/`：Rust 悬浮 hover/补全面板（产物 `target/release/iys-hover-ui[.exe]`，不入库）
+
+共用根 `Cargo.lock` 与 `target/`。常用命令：
+
+```sh
+cargo install --path . --bin lspmux
+cargo build --release -p iys-hover-ui
+cargo test -p lspmux
+```
+
+`gix-diff` 的 Windows GNU 工具链/产物复制方式见 `gix-diff/README.md`。
