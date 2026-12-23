@@ -36,7 +36,7 @@ stdout 只有 LSP 帧。日志：默认 `lspmux=info`，`-v` 或 `LSPMUX_LOG=deb
 
 假上游只给测试用：`cargo run --bin fake_upstream -- --name html`。
 
-Emacs 配置把本仓钉成 `vendor/emacs-rust-enhancements` submodule。日常开发在本目录；推送 `main` 后到 emacs.d 里更新 submodule 再装一遍。
+Emacs 配置把本仓钉成 `vendor/editor-toolkit` submodule。日常开发在本目录；推送 `main` 后到 emacs.d 里更新 submodule 再装一遍。
 
 ## 目录
 
@@ -74,9 +74,9 @@ docs/
 - 合并规则改之前先改 design.md 的表，再改 `merge.rs` / `route.rs`，并补测试。
 - 帧和转发用 `cargo test` 与 `fake_upstream`。不要把开一个 Emacs 当默认验证。
 
-## Monorepo 布局（emacs-rust-enhancements）
+## Monorepo 布局（editor-toolkit）
 
-本仓库是 `emacs-rust-enhancements`，由 `lspmux` 扩展成三个 Emacs Rust 增强共用的 Cargo workspace：
+本仓库是 `editor-toolkit`，由 `lspmux` 扩展成三个 Emacs Rust 增强共用的 Cargo workspace：
 
 - 根包 `lspmux`：`src/`、`emacs/`、`lspmux.default.toml`
 - `gix-diff/`：Emacs `gix-diff` 动态模块（产物 `gix-diff/gix-diff.dll` 或 `.so`，不入库）

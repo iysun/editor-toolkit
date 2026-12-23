@@ -1,4 +1,4 @@
-# emacs-rust-enhancements
+# editor-toolkit
 
 本仓库是 Emacs 配套的 Rust 增强 monorepo：根包为 `lspmux`，另含 `gix-diff/`（Emacs 动态模块）与 `iys-hover-ui/`（悬浮 hover/补全面板）。三者共用根 Cargo workspace、`Cargo.lock` 与 `target/`。
 
@@ -17,7 +17,7 @@
 ```bash
 cargo install --path . --bin lspmux
 # Emacs 客户端直接拉起 lspmux（见 ~/.emacs.d 的 init-lsp.el）
-# Emacs 配置把本仓钉在 vendor/emacs-rust-enhancements submodule；那边 cargo install --path vendor/emacs-rust-enhancements
+# Emacs 配置把本仓钉在 vendor/editor-toolkit submodule；那边 cargo install --path vendor/editor-toolkit
 ```
 
 Emacs 客户端在 [emacs/lspmux-client.el](emacs/lspmux-client.el)：自己管连接、文档同步、诊断和命令，不依赖 eglot。补全菜单在 [emacs/lspmux-async.el](emacs/lspmux-async.el)。
