@@ -122,9 +122,56 @@
 (defvar iys/hover-ui--completion-user-moved nil
   "用户主动移动过补全选择时非 nil；未移动时刷新候选保持预选首项。")
 
+(defun iys/hover-ui--x11-frame-p (frame)
+  "FRAME 由 X11/XWayland 承载时返回非 nil。"
+  (let ((system (frame-parameter frame 'window-system))
+        (display (frame-parameter frame 'display)))
+    (or (eq system 'x)
+        (and (eq system 'pgtk)
+             (stringp display)
+             (string-prefix-p ":" display)))))
+
+(defun iys/hover-ui--x11-frame-xid (frame)
+  "在 PGTK/XWayland 下按标题和 PID 查找 FRAME 的 X11 window id。"
+  (let ((cached (frame-parameter frame 'iys-hover-ui-xid)))
+    (or (and (integerp cached) (> cached 0) cached)
+        (let ((xwininfo (executable-find "xwininfo"))
+              (xprop (executable-find "xprop"))
+              (name (frame-parameter frame 'name))
+              (pid (emacs-pid)))
+          (when (and xwininfo name)
+            (let ((out (with-temp-buffer
+                         (when (eq 0 (call-process xwininfo nil t nil
+                                                   "-root" "-tree"))
+                           (buffer-string)))))
+              (when out
+                (let (found)
+                  (dolist (line (split-string out "\n"))
+                    (when (and (not found)
+                               (string-match
+                                "\\`[ \t]*\\(0x[0-9a-fA-F]+\\) \"\\(.*\\)\": (\"emacs\" \"Emacs\")"
+                                line)
+                               (equal (match-string 2 line) name))
+                      (let* ((id (match-string 1 line))
+                             (ok (if xprop
+                                     (with-temp-buffer
+                                       (and (eq 0 (call-process xprop nil t nil
+                                                                "-id" id "_NET_WM_PID"))
+                                            (goto-char (point-min))
+                                            (re-search-forward
+                                             (format "= %d\\b" pid) nil t)))
+                                   t)))
+                        (when ok (setq found id)))))
+                  (when found
+                    (let ((xid (string-to-number (substring found 2) 16)))
+                      (set-frame-parameter frame 'iys-hover-ui-xid xid)
+                      xid))))))))))
+
 (defun iys/hover-ui-available-p ()
-  "图形界面且 Rust helper 可执行时返回非 nil。"
+  "图形界面、X11/XWayland（或 Windows）且 Rust helper 可执行时返回非 nil。"
   (and (display-graphic-p)
+       (or (not (eq window-system 'pgtk))
+           (iys/hover-ui--x11-frame-p (selected-frame)))
        (file-executable-p iys/hover-ui-program)))
 
 (defun iys/hover-ui--send (obj)
@@ -139,16 +186,22 @@
   (unless (process-live-p iys/hover-ui--process)
     (setq iys/hover-ui--rx-buffer ""
           iys/hover-ui--process
-          (make-process
-           :name "iys-hover-ui"
-           :command (list iys/hover-ui-program)
-           :connection-type 'pipe
-           ;; json-serialize 已是 UTF-8 字节，binary 避免 Emacs 二次转码。
-           :coding 'binary
-           :noquery t
-           :filter #'iys/hover-ui--filter
-           :sentinel #'iys/hover-ui--sentinel
-           :stderr (get-buffer-create " *iys-hover-ui-stderr*"))))
+          (let ((process-environment
+                 (if (iys/hover-ui--x11-frame-p (selected-frame))
+                     (cl-remove-if
+                      (lambda (entry) (string-prefix-p "WAYLAND_DISPLAY=" entry))
+                      process-environment)
+                   process-environment)))
+            (make-process
+             :name "iys-hover-ui"
+             :command (list iys/hover-ui-program)
+             :connection-type 'pipe
+             ;; json-serialize 已是 UTF-8 字节，binary 避免 Emacs 二次转码。
+             :coding 'binary
+             :noquery t
+             :filter #'iys/hover-ui--filter
+             :sentinel #'iys/hover-ui--sentinel
+             :stderr (get-buffer-create " *iys-hover-ui-stderr*")))))
   iys/hover-ui--process)
 
 (defun iys/hover-ui--handle-copy ()
@@ -414,7 +467,10 @@
                (n (if (string-prefix-p "0x" s)
                       (string-to-number (substring s 2) 16)
                     (string-to-number s))))
-          (and (> n 0) n))))))))
+          (and (> n 0) n)))))
+     ((and (eq system 'pgtk)
+           (iys/hover-ui--x11-frame-p frame))
+      (iys/hover-ui--x11-frame-xid frame)))))
 
 (defun iys/hover-ui-show (text)
   "在字符旁显示 hover 文档 TEXT；不可用时回退 `message'。"
