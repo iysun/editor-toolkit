@@ -120,7 +120,7 @@
 (defvar iys/hover-ui--completions-visible nil)
 (defvar iys/hover-ui--completions-buffer nil)
 (defvar iys/hover-ui--completion-user-moved nil
-  "用户主动移动过补全选择时非 nil；未移动时刷新候选保持预选首项。")
+  "用户主动移动过补全选择时非 nil；未移动时 Rust 面板只把首项画成预选，不写 `lspmux-async--index'（RET 不直接接受），刷新候选仍保持预选首项。")
 
 (defun iys/hover-ui--x11-frame-p (frame)
   "FRAME 由 X11/XWayland 承载时返回非 nil。"
@@ -658,42 +658,43 @@ TOTAL 为总候选数，INDEX 为当前选中项的绝对下标（-1 表示无�
 
 (defun iys/hover-ui--around-completion-popup (orig &rest args)
   "接管 `lspmux-async--popup'：用 Rust 悬浮列表替代 posframe。
-默认预选首个候选、只显示 Corfu 的 count 行，未手动移动选择时异步刷新仍保持首项。"
+面板预选高亮首项（Corfu 风格），但 `lspmux-async--index' 是语义选择，只有用户
+C-n/C-p 或点击后才写入；-1 时 RET 仍换行。只显示 Corfu 的 count 行。"
   (if (not (and iys/hover-ui-completions (iys/hover-ui-available-p)))
       (apply orig args)
     (iys/hover-ui--ensure-corfu)
     (lspmux-async-menu-mode 1)
     (let* ((was-visible iys/hover-ui--completions-visible)
-           (_ (unless was-visible
-                (setq iys/hover-ui--completion-user-moved nil)))
            (shown (and (boundp 'lspmux-async--shown) lspmux-async--shown))
            (n (length shown))
-           (index (if (boundp 'lspmux-async--index) lspmux-async--index -1))
-           (index (cond ((= n 0) index)
-                        ((not iys/hover-ui--completion-user-moved) 0)
-                        ((< index 0)
-                         (setq iys/hover-ui--completion-user-moved nil)
-                         0)
-                        ((>= index n) (1- n))
-                        (t index)))
+           (raw (if (boundp 'lspmux-async--index) lspmux-async--index -1))
+           (_ (unless was-visible
+                ;; 重开面板：C-n 在不可见时直接走原函数会置 raw>=0，视为用户已选
+                (setq iys/hover-ui--completion-user-moved (>= raw 0))))
+           ;; 面板高亮用的 index：未手动移动时预选首项，仅用于绘制/滚动
+           (vis (cond ((= n 0) raw)
+                      ((>= raw 0) (min raw (1- n)))
+                      ((not iys/hover-ui--completion-user-moved) 0)
+                      (t
+                       (setq iys/hover-ui--completion-user-moved nil)
+                       0)))
            (count (min n (iys/hover-ui--completion-count)))
            (start (if (<= n count)
                       0
                     (max 0
-                         (min (- index iys/hover-ui--completions-scroll-margin)
+                         (min (- vis iys/hover-ui--completions-scroll-margin)
                               (- n count)))))
            (items (and (> n 0)
                        (seq-subseq shown start (min n (+ start count)))))
            (prefix (if (fboundp 'lspmux-async--prefix)
                        (lspmux-async--prefix)
                      "")))
-      (when (and (boundp 'lspmux-async--index)
-                 (> n 0)
-                 (not (eql index lspmux-async--index)))
-        (setq lspmux-async--index index))
+      ;; 候选被过滤变少时收紧真实选择；预选首项绝不写回 lspmux-async--index
+      (when (and (>= raw n) (> n 0))
+        (setq lspmux-async--index (1- n)))
       (if (null items)
           (iys/hover-ui-completions-hide)
-        (iys/hover-ui-completions-show items prefix start n index))
+        (iys/hover-ui-completions-show items prefix start n vis))
       (when (fboundp 'lspmux-async--schedule-resolve)
         (lspmux-async--schedule-resolve)))))
 
