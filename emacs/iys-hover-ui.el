@@ -215,6 +215,15 @@
     (ignore-errors (iys/hover-ui--send '(:cmd "copied")))
     (message "已复制 hover 文档")))
 
+(defun iys/hover-ui-copy ()
+  "复制当前显示的 hover 文本到 kill-ring 与系统剪贴板（等同点击面板「复制」）。"
+  (interactive)
+  (unless (and iys/hover-ui--visible
+               (stringp iys/hover-ui--last-text)
+               (not (string-empty-p iys/hover-ui--last-text)))
+    (user-error "没有可复制的 hover 文档"))
+  (iys/hover-ui--handle-copy))
+
 (defun iys/hover-ui--handle-pick (index)
   "处理补全面板点击：选中 INDEX 并接受。"
   (let ((buf iys/hover-ui--completions-buffer))
@@ -512,7 +521,7 @@
 (defun iys/hover-ui--pre-command ()
   "离开 hover 相关命令时自动关掉悬浮窗。"
   (when (and iys/hover-ui--visible
-             (not (memq this-command '(iys/lsp-hover lspmux-async-hover))))
+             (not (memq this-command '(iys/lsp-hover lspmux-async-hover iys/hover-ui-copy))))
     (iys/hover-ui-hide)))
 
 (defun iys/hover-ui--completion-item-plist (item)
