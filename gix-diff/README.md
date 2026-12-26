@@ -2,7 +2,7 @@
 
 给 Emacs 做 git gutter / status / blame 的小型动态模块：Rust 侧用
 [gix](https://github.com/GitoxideLabs/gitoxide) 读取 index/HEAD 与对象库，再用
-[similar](https://github.com/mitsuhiko/similar) 算行级 diff；`gix-diff-ui.el` 用 overlay +
+[similar](https://github.com/mitsuhiko/similar) 算行级 diff；[emacs/gix-diff-ui.el](../emacs/gix-diff-ui.el) 用 overlay +
 fringe 位图（GUI）/ margin 字符（`-nw`）画 gutter 标记。
 
 各平台的动态模块产物（`gix-diff.dll` / `gix-diff.so`）本地编译、不入库（见下文）。
@@ -13,10 +13,10 @@ fringe 位图（GUI）/ margin 字符（`-nw`）画 gutter 标记。
 | 文件 | 说明 |
 | --- | --- |
 | `src/lib.rs` | 模块入口，导出 `gix-diff-{hunks,blame,status}-async`、`gix-diff-hunks-range`、`gix-diff-release-diff`，另有 `gix-diff-poll` / `gix-diff-cancel` 管理后台请求；hunks 结果缓存在 Rust 侧 |
-| `Cargo.toml` / `Cargo.lock` | 依赖 `emacs 0.23`、`gix 0.91`（features `revision/index/sha1/blame/status`）、`similar 3.3` |
-| `gix-diff-ui.el` | `gix-diff-mode`（gutter fringe/margin 渲染、idle 去抖）；blame/status 的 Elisp 分别在 `user-lisp/init-gix-{blame,status}.el` |
-| `gix-diff.dll` | Windows 本地编译产物（不入库）；**文件名必须与 feature `gix-diff` 同名** |
-| `gix-diff.so` | Linux 本地编译产物（不入库）；**文件名必须与 feature `gix-diff` 同名** |
+| `Cargo.toml` | 依赖 `emacs 0.23`、`gix 0.91`（features `revision/index/sha1/blame/status`）、`similar 3.3`；根 `Cargo.lock` 由 workspace 共用 |
+| `emacs/gix-diff-ui.el` | `gix-diff-mode`（gutter fringe/margin 渲染、idle 去抖）；blame/status 的 Elisp 分别在 `user-lisp/gix/init-gix-{blame,status}.el` |
+| `emacs/gix-diff.dll` | Windows 本地编译产物（不入库）；**文件名必须与 feature `gix-diff` 同名** |
+| `emacs/gix-diff.so` | Linux 本地编译产物（不入库）；**文件名必须与 feature `gix-diff` 同名** |
 | `target/` | cargo 构建目录（已 gitignore） |
 
 ## 编译
@@ -28,7 +28,7 @@ make gix-diff
 # 或：python scripts/build.py gix-diff   （Linux 无 make 时用 python3 scripts/build.py gix-diff）
 ```
 
-脚本会把产物复制成本目录的 `gix-diff.dll` / `gix-diff.so`（macOS 为 `.dylib`），均 gitignore。Windows 使用 `x86_64-pc-windows-gnu`，自动查找 Scoop/MSYS2 UCRT64 的 `x86_64-w64-mingw32-gcc.exe`，也可设 `MINGW_BIN` 指向其目录。
+脚本会把产物复制成 `emacs/gix-diff.dll` / `emacs/gix-diff.so`（macOS 为 `.dylib`），均 gitignore。Windows 使用 `x86_64-pc-windows-gnu`，自动查找 Scoop/MSYS2 UCRT64 的 `x86_64-w64-mingw32-gcc.exe`，也可设 `MINGW_BIN` 指向其目录。
 
 手动 Windows（需要 Rust 的 `x86_64-pc-windows-gnu` target 和 MSYS2 UCRT64）：
 
@@ -37,14 +37,14 @@ $msys = "$(scoop prefix msys2)\current\ucrt64\bin"   # 本机 2026-12 的 curren
 $env:PATH = "$msys;$env:PATH"
 $env:CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER = 'x86_64-w64-mingw32-gcc.exe'
 cargo build --release --target x86_64-pc-windows-gnu -p gix_diff
-Copy-Item target\x86_64-pc-windows-gnu\release\gix_diff.dll gix-diff\gix-diff.dll -Force
+Copy-Item target\x86_64-pc-windows-gnu\release\gix_diff.dll emacs\gix-diff.dll -Force
 ```
 
 手动 Linux（仓库根）：
 
 ```sh
 cargo build --release -p gix_diff
-cp target/release/libgix_diff.so gix-diff/gix-diff.so
+cp target/release/libgix_diff.so emacs/gix-diff.so
 ```
 
 crates.io 直连不稳时先设 `HTTP_PROXY`/`HTTPS_PROXY=http://127.0.0.1:7897`。
@@ -66,5 +66,5 @@ crates.io 直连不稳时先设 `HTTP_PROXY`/`HTTPS_PROXY=http://127.0.0.1:7897`
 
 ## 接入
 
-`emacs/iys-gix-diff.el` 在本目录存在当前平台的模块（`gix-diff.dll` / `gix-diff.so`）时把目录加入 `load-path` 并注册 `gix-diff-mode`，`find-file-hook`
+`emacs/iys-gix-diff.el` 在 `emacs/` 目录存在当前平台的模块（`gix-diff.dll` / `gix-diff.so`）时把目录加入 `load-path` 并注册 `gix-diff-mode`，`find-file-hook`
 只对位于 git 仓库（`locate-dominating-file … ".git"`）内的本地文件启用；手动开关：`M-x gix-diff-mode` / `(gix-diff-mode -1)`。

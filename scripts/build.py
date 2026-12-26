@@ -72,7 +72,7 @@ def build_lspmux() -> None:
 
 
 def install_lspmux() -> None:
-    run(["cargo", "install", "--path", ".", "--bin", "lspmux", "--force", "--locked"])
+    run(["cargo", "install", "--path", "lspmux", "--bin", "lspmux", "--force", "--locked"])
     found = shutil.which("lspmux")
     print(f"lspmux installed: {found or 'not found on PATH; check CARGO_HOME/bin'}")
 
@@ -109,15 +109,15 @@ def build_gix_diff() -> None:
             env=env,
         )
         source = ROOT / "target" / "x86_64-pc-windows-gnu" / "release" / "gix_diff.dll"
-        dest = ROOT / "gix-diff" / "gix-diff.dll"
+        dest = ROOT / "emacs" / "gix-diff.dll"
     else:
         run(["cargo", "build", "--release", "-p", GIX_DIFF_PACKAGE])
         if sys.platform == "darwin":
             source = ROOT / "target" / "release" / "libgix_diff.dylib"
-            dest = ROOT / "gix-diff" / "gix-diff.dylib"
+            dest = ROOT / "emacs" / "gix-diff.dylib"
         else:
             source = ROOT / "target" / "release" / "libgix_diff.so"
-            dest = ROOT / "gix-diff" / "gix-diff.so"
+            dest = ROOT / "emacs" / "gix-diff.so"
     require_file(source, "gix-diff build did not produce the expected dynamic module.")
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, dest)
@@ -135,7 +135,7 @@ def test_workspace() -> None:
 def clean() -> None:
     run(["cargo", "clean"])
     for name in ("gix-diff.dll", "gix-diff.so", "gix-diff.dylib"):
-        path = ROOT / "gix-diff" / name
+        path = ROOT / "emacs" / name
         if path.exists():
             path.unlink()
             print(f"removed: {path}")

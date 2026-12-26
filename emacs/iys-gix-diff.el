@@ -13,8 +13,8 @@
   "editor-toolkit 仓库根目录。")
 
 (defconst iys/gix-diff--dir
-  (expand-file-name "gix-diff" iys/gix-diff--repo-root)
-  "gix-diff 动态模块目录。")
+  (expand-file-name "emacs" iys/gix-diff--repo-root)
+  "gix-diff 动态模块与 Elisp 胶水目录。")
 
 (defun iys/gix-diff--available-p ()
   "Non-nil when the prebuilt module exists for this Emacs."

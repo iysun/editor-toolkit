@@ -1,9 +1,8 @@
 /target
-/lspmux
-/lspmux.exe
 *.exe
 *.test
 /dist/
-/gix-diff/gix-diff.dll
-/gix-diff/gix-diff.so
+/emacs/gix-diff.dll
+/emacs/gix-diff.so
+/emacs/gix-diff.dylib
 *.elc

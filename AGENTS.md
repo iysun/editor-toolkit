@@ -26,10 +26,10 @@
 ## 命令
 
 ```bash
-cargo test
-cargo build
-cargo run -- serve --config /path/to/lspmux.toml   # 无子命令也是 serve
-cargo install --path . --bin lspmux
+cargo test -p lspmux
+cargo build --workspace
+cargo run -p lspmux -- serve --config /path/to/lspmux.toml   # 无子命令也是 serve
+cargo install --path lspmux --bin lspmux
 
 # monorepo 统一入口（脚本 scripts/build.py）
 make                 # 全部：编译 lspmux、iys-hover-ui、gix-diff 并安装 lspmux
@@ -42,33 +42,36 @@ make clean
 
 stdout 只有 LSP 帧。日志：默认 `lspmux=info`，`-v` 或 `LSPMUX_LOG=debug` 走 stderr。
 
-假上游只给测试用：`cargo run --bin fake_upstream -- --name html`。
+假上游只给测试用：`cargo run -p lspmux --bin fake_upstream -- --name html`。
 
 Emacs 配置把本仓钉成 `vendor/editor-toolkit` submodule。日常开发在本目录；推送 `main` 后到 emacs.d 里更新 submodule，再 `make -C vendor/editor-toolkit` 重建产物。
 
 ## 目录
 
 ```
-src/main.rs              # clap：serve（默认）
-src/lib.rs
-src/rpc.rs               # JSON-RPC 信封
-src/stdio.rs             # Content-Length 帧
-src/config.rs            # 四层配置
-src/argv.rs              # Windows：shebang / PATHEXT
-src/document.rs          # 文档镜像、UTF-16 增量
-src/embed.rs             # HTML 的 script / style 切分
-src/merge.rs             # 多上游结果合并
-src/route.rs             # 方法发给谁
-src/upstream.rs          # 上游子进程
-src/tags.rs              # 符号索引
-src/format.rs            # format argv → TextEdit
-src/serve.rs             # 对编辑器的会话
-src/bin/fake_upstream.rs
+lspmux/src/main.rs       # clap：serve（默认）
+lspmux/src/lib.rs
+lspmux/src/rpc.rs        # JSON-RPC 信封
+lspmux/src/stdio.rs      # Content-Length 帧
+lspmux/src/config.rs     # 四层配置（内置表 lspmux/lspmux.default.toml）
+lspmux/src/argv.rs       # Windows：shebang / PATHEXT
+lspmux/src/document.rs   # 文档镜像、UTF-16 增量
+lspmux/src/embed.rs      # HTML 的 script / style 切分
+lspmux/src/merge.rs      # 多上游结果合并
+lspmux/src/route.rs      # 方法发给谁
+lspmux/src/upstream.rs   # 上游子进程
+lspmux/src/tags.rs       # 符号索引
+lspmux/src/format.rs     # format argv → TextEdit
+lspmux/src/serve.rs      # 对编辑器的会话
+lspmux/src/bin/fake_upstream.rs
+lspmux/tests/mux.rs
+gix-diff/src/lib.rs      # Emacs 动态模块
+iys-hover-ui/src/main.rs # Rust 悬浮面板
 emacs/lspmux-client.el   # 连接、文档同步、诊断、命令
 emacs/lspmux-async.el    # Emacs 菜单。只发 lspmux/* 通知
 emacs/iys-gix-diff.el    # gix-diff Emacs 胶水：加载模块、异步轮询、自动启用
+emacs/gix-diff-ui.el     # gix-diff-mode（gutter fringe/margin 渲染）
 emacs/iys-hover-ui.el    # iys-hover-ui Emacs 胶水：悬浮 hover/补全、主题取色、焦点/嵌入
-tests/
 docs/
 ```
 
@@ -88,9 +91,11 @@ docs/
 
 本仓库是 `editor-toolkit`，由 `lspmux` 扩展成三个 Emacs Rust 增强共用的 Cargo workspace：
 
-- 根包 `lspmux`：`src/`、`emacs/`、`lspmux.default.toml`；`emacs/` 同时维护 gix-diff 与 iys-hover-ui 的 Emacs 胶水 Lisp
-- `gix-diff/`：Emacs `gix-diff` 动态模块（产物 `gix-diff/gix-diff.dll` 或 `.so`，不入库）
-- `iys-hover-ui/`：Rust 悬浮 hover/补全面板（产物 `target/release/iys-hover-ui[.exe]`，不入库）
+- 根 `Cargo.toml` 只做 `[workspace]`；三个 crate 同级：
+  - `lspmux/`：Rust 包（`src/`、`lspmux.default.toml`、`tests/`）
+  - `gix-diff/`：Emacs `gix-diff` 动态模块（`src/lib.rs`；产物统一放 `emacs/gix-diff.dll` 或 `.so`，不入库）
+  - `iys-hover-ui/`：Rust 悬浮 hover/补全面板（产物 `target/release/iys-hover-ui[.exe]`，不入库）
+- `emacs/`：所有 Emacs 胶水 Lisp（含 `gix-diff-ui.el`、`iys-gix-diff.el`、`iys-hover-ui.el`、`lspmux-*.el`）与 gix-diff 动态模块产物
 
 共用根 `Cargo.lock` 与 `target/`。常用命令：
 
