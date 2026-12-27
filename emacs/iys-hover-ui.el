@@ -635,12 +635,13 @@ TOTAL 为总候选数，INDEX 为当前选中项的绝对下标（-1 表示无�
     (lspmux-async--schedule-resolve)))
 
 (defun iys/hover-ui--around-completion-next (orig &rest args)
-  "外部列表时像 Corfu 默认（cycle=nil）一样向后移动，不循环回绕。"
+  "外部列表时像 Corfu 默认（cycle=nil）一样向后移动，不循环回绕。
+预选高亮首项时首项视为当前位置，首次 C-n 直接移到第二项。"
   (if (not (iys/hover-ui--completion-visible-shown-p))
       (apply orig args)
     (let* ((n (length lspmux-async--shown))
            (i (if (boundp 'lspmux-async--index) lspmux-async--index -1))
-           (next (if (< i 0) 0 (min (1- n) (1+ i)))))
+           (next (min (1- n) (1+ (max i 0)))))
       (iys/hover-ui--completion-set-index next))))
 
 (defun iys/hover-ui--around-completion-prev (orig &rest args)
@@ -660,9 +661,7 @@ TOTAL 为总候选数，INDEX 为当前选中项的绝对下标（-1 表示无�
            (i (if (boundp 'lspmux-async--index) lspmux-async--index -1))
            (count (iys/hover-ui--completion-count))
            (step (if (> delta 0) count (- count)))
-           (next (if (< i 0)
-                     (if (> delta 0) 0 (1- n))
-                   (max 0 (min (1- n) (+ i step))))))
+           (next (max 0 (min (1- n) (+ (max i 0) step)))))
       (iys/hover-ui--completion-set-index next))))
 
 (defun iys/hover-ui--around-completion-popup (orig &rest args)
