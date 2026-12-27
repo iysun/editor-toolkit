@@ -1557,6 +1557,12 @@
   (add-hook 'flymake-diagnostic-functions
             #'lspmux-client--flymake-backend nil t)
   (when lspmux-client-enable-flymake
+    ;; rust-ts-mode 内置 clippy-driver 只检查单文件，会报 unresolved import
+    (setq-local flymake-diagnostic-functions
+                (delq 'rust-ts-flymake flymake-diagnostic-functions))
+    (when (and (boundp 'rust-ts--flymake-proc)
+               (process-live-p rust-ts--flymake-proc))
+      (kill-process rust-ts--flymake-proc))
     (unless (bound-and-true-p flymake-mode)
       (setq lspmux-client--flymake-enabled t)
       (flymake-mode 1))
